@@ -29,6 +29,11 @@ describe('OrderEventsStack', () => {
     });
   });
 
+  it('gives the FIFO subscriber a FIFO dead-letter queue and the UNORDERED one a standard queue', () => {
+    template.resourcePropertiesCountIs('AWS::SQS::Queue', { FifoQueue: true }, 1);
+    template.resourceCountIs('AWS::SQS::Queue', 2);
+  });
+
   it('subscribes the audit trail as UNORDERED', () => {
     template.hasResourceProperties('AWS::EventsV2::Subscriber', { Name: 'test-order-audit', Type: 'UNORDERED' });
   });

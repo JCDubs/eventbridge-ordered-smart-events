@@ -30,8 +30,12 @@ export class LambdaSubscriber extends Construct {
   constructor(scope: Construct, id: string, props: LambdaSubscriberProps) {
     super(scope, id);
 
-    // The failure destination must be a standard queue: FIFO queues aren't supported.
+    // A FIFO subscriber needs a FIFO dead-letter queue. EventBridge sets each record's
+    // MessageGroupId from the event group, so failed events for one order stay in order.
+    const fifo = props.type === 'FIFO';
     this.deadLetterQueue = new sqs.Queue(this, 'DeadLetterQueue', {
+      fifo,
+      contentBasedDeduplication: fifo ? true : undefined,
       retentionPeriod: Duration.days(14),
       enforceSSL: true,
       encryption: sqs.QueueEncryption.SQS_MANAGED,
