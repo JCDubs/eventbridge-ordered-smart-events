@@ -1,5 +1,6 @@
 import { EventBridgeV2Client, PutEventsCommand } from '@aws-sdk/client-eventbridgev2';
 import {
+  deduplicationId,
   EventBridgeV2OrderEventPublisher,
   toPutEventsEntry,
 } from '../../src/adapters/eventbridge-v2-order-event-publisher';
@@ -44,5 +45,12 @@ describe('EventBridgeV2OrderEventPublisher', () => {
     await expect(new EventBridgeV2OrderEventPublisher(client, busArn).publish(anOrderEvent())).rejects.toThrow(
       /ThrottlingException/,
     );
+  });
+});
+
+describe('deduplicationId', () => {
+  it('matches the DeduplicationId sent to the bus', () => {
+    const event = anOrderEvent({ version: 7 });
+    expect(toPutEventsEntry(event).SystemMetadata?.DeduplicationId).toBe(deduplicationId(event));
   });
 });

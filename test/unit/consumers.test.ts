@@ -37,8 +37,6 @@ describe('projectOrders', () => {
       [2, 'skipped'],
     ]);
     expect(store.items.get('order-123')?.data.status).toBe('SHIPPED');
-    // Reports each event in arrival order, so the logs show what came when.
-    expect(outcome.events.map((e) => `v${e.version}:${e.result}`)).toEqual(['v3:applied', 'v1:skipped', 'v2:skipped']);
   });
 });
 

@@ -7,7 +7,7 @@ import {
 import { OrderEvent } from '../domain/order-event';
 import { OrderEventPublisher, PublishOutcome } from '../ports/order-event-publisher';
 
-/** Idempotency key: the same order version always gets the same ID. */
+/** The same ID toPutEventsEntry sets, for logs and scripts. Keep the two in step. */
 export const deduplicationId = (event: Pick<OrderEvent, 'entityId' | 'version'>): string =>
   `${event.entityId}-v${event.version}`;
 
@@ -20,7 +20,7 @@ export const toPutEventsEntry = (event: OrderEvent): PutEventsRequestEntry => ({
     // Ordering key: every event for one order lands in the same event group.
     EventGroupId: event.entityId,
     // Idempotency key: a retried publish of the same version is suppressed for 5 minutes.
-    DeduplicationId: deduplicationId(event),
+    DeduplicationId: `${event.entityId}-v${event.version}`,
   },
 });
 
