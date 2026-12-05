@@ -7,6 +7,10 @@ import {
 import { OrderEvent } from '../domain/order-event';
 import { OrderEventPublisher, PublishOutcome } from '../ports/order-event-publisher';
 
+/** The same ID toPutEventsEntry sets, for logs and scripts. Keep the two in step. */
+export const deduplicationId = (event: Pick<OrderEvent, 'entityId' | 'version'>): string =>
+  `${event.entityId}-v${event.version}`;
+
 export const toPutEventsEntry = (event: OrderEvent): PutEventsRequestEntry => ({
   Source: event.source,
   DetailType: event.eventType,
