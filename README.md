@@ -19,7 +19,7 @@ scripts/check-deduplication.ts          # publishes one event twice to show DEDU
 test/                                   # Jest unit and infrastructure tests
 ```
 
-- **Order service** (`UpdateOrderFunction`): saves the order with an atomic version increment, then publishes with `EventGroupId` set to the order ID and `DeduplicationId` set to `<orderId>-v<version>`.
+- **Order service** (`UpdateOrderFunction`): saves the order with an optimistic-locked version increment (so `updatedAt` always rises with `version`), then publishes with `EventGroupId` set to the order ID and `DeduplicationId` set to `<orderId>-v<version>`.
 - **Projection** (`ProjectOrderFunction`): a `FIFO` subscriber invoked with `REQUEST_RESPONSE`. It keeps the latest state per order and still guards on version.
 - **Audit trail** (`AuditOrderFunction`): an `UNORDERED` subscriber. It stores every version once, keyed by order ID and version, so arrival order doesn't matter.
 
@@ -73,6 +73,7 @@ npx ts-node scripts/check-deduplication.ts <event bus ARN> order-456
 
 ## Things to know
 
+- **Concurrent producers:** two updates to one order can save as v2 and v3 but publish as v3 then v2. FIFO delivers them in publish order, so the projection's version check is what keeps it on v3.
 - **Dual write:** the Order service writes to DynamoDB and then publishes. If the publish fails, the two disagree. That's a separate problem (outbox or CDC) and out of scope here.
 - **Subscriber payload:** with the default `RAW` transformer, a Lambda subscriber receives a batch of EventBridge envelopes. `src/adapters/subscriber-payload.ts` also accepts the `WITH_METADATA` shape.
 - **Dead-letter queues:** the FIFO subscriber uses a FIFO queue, as EventBridge requires, with each record's message group set from the event group. The UNORDERED subscriber uses a standard queue. Anything you redrive still arrives late, after newer versions, so the version check matters.
