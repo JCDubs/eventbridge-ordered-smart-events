@@ -15,6 +15,7 @@ src/ports/                              # interfaces the application code depend
 src/adapters/                           # EventBridge v2 publisher, DynamoDB stores
 src/app/                                # update, project and audit use cases
 src/handlers/                           # thin Lambda handlers (composition roots)
+scripts/check-deduplication.ts          # publishes one event twice to show DEDUPLICATED
 test/                                   # Jest unit and infrastructure tests
 ```
 
@@ -36,7 +37,17 @@ npx cdk bootstrap aws://<account-id>/eu-west-1   # once per account and region
 npx cdk deploy -c stage=dev -c region=eu-west-1
 ```
 
-Publish a few order changes:
+## Try it out
+
+Find the function names and log groups. Each function logs to its own log group, named `<stack>-<Function>Logs…` rather than `/aws/lambda/<function>`:
+
+```bash
+aws cloudformation describe-stack-resources --stack-name dev-order-events \
+  --query 'StackResources[?ResourceType==`AWS::Lambda::Function` || ResourceType==`AWS::Logs::LogGroup`].[LogicalResourceId,PhysicalResourceId]' \
+  --output table
+```
+
+Publish a few order changes. The status can be `CREATED`, `PAID`, `SHIPPED` or `CANCELLED`, and each call bumps the order's version:
 
 ```bash
 aws lambda invoke --function-name <UpdateOrderFunction name> \
@@ -45,7 +56,20 @@ aws lambda invoke --function-name <UpdateOrderFunction name> \
   /dev/stdout
 ```
 
-Then check the `<stage>-order-projection` and `<stage>-order-audit` tables.
+Then check the `<stage>-order-projection` and `<stage>-order-audit` tables, and the logs:
+
+- `UpdateOrderFunction` logs each publish with its `deduplicationId` and `publishOutcome` (`PUBLISHED` or `DEDUPLICATED`).
+- `ProjectOrderFunction` and `AuditOrderFunction` log every event they handle, in the order they handled it, as `applied` or `skipped`. A redriven old version shows up as `skipped` in the projection.
+
+```bash
+aws logs tail <ProjectOrderFunction log group> --since 10m
+```
+
+Every Order service call makes a new version, so it never publishes a duplicate. To watch deduplication happen, publish the same version twice with the script below. The AWS CLI has no command for the enhanced bus's `PutEvents` yet, so it uses the same publisher as the Order service. The second call should print `DEDUPLICATED`:
+
+```bash
+npx ts-node scripts/check-deduplication.ts <event bus ARN> order-456
+```
 
 ## Things to know
 
