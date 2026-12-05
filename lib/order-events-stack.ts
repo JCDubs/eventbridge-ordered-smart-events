@@ -105,7 +105,13 @@ export class OrderEventsStack extends Stack {
         retention: logs.RetentionDays.ONE_MONTH,
         removalPolicy: RemovalPolicy.DESTROY,
       }),
-      bundling: { minify: true, sourceMap: true },
+      bundling: {
+        minify: true,
+        sourceMap: true,
+        // Bundle the AWS SDK too. By default NodejsFunction leaves @aws-sdk/* out and relies on
+        // the runtime's copy, but the Lambda runtime doesn't ship @aws-sdk/client-eventbridgev2 yet.
+        externalModules: [],
+      },
     };
     return new NodejsFunction(this, id, props);
   }
