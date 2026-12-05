@@ -45,7 +45,12 @@ aws lambda invoke --function-name <UpdateOrderFunction name> \
   /dev/stdout
 ```
 
-Then check the `<stage>-order-projection` and `<stage>-order-audit` tables.
+The response holds the event and the publish `outcome`: `PUBLISHED`, or `DEDUPLICATED` if the bus saw the same `DeduplicationId` in the last five minutes.
+
+Then check the `<stage>-order-projection` and `<stage>-order-audit` tables. Each function also logs one JSON line per call to its own log group (`<stage>-order-events-<Function>Logs...`, not `/aws/lambda/...`):
+
+- **UpdateOrderFunction:** `orderId`, `version`, `deduplicationId` and `outcome`.
+- **ProjectOrderFunction and AuditOrderFunction:** `applied` and `skipped` counts, plus `events`, listing each `orderId`, `version` and result in the order the batch arrived. On the FIFO projection, you'll see one order's versions arrive in sequence.
 
 ## Things to know
 

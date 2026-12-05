@@ -13,4 +13,18 @@ const run = updateOrder(
   new EventBridgeV2OrderEventPublisher(new EventBridgeV2Client({}), process.env.EVENT_BUS_ARN!),
 );
 
-export const handler = async (change: OrderChange) => run(change);
+export const handler = async (change: OrderChange) => {
+  const result = await run(change);
+  const { event, outcome } = result;
+  console.log(
+    JSON.stringify({
+      message: 'Published order event',
+      orderId: event.entityId,
+      version: event.version,
+      eventType: event.eventType,
+      deduplicationId: `${event.entityId}-v${event.version}`,
+      outcome,
+    }),
+  );
+  return result;
+};

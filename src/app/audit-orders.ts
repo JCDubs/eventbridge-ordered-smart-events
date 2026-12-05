@@ -9,5 +9,13 @@ export const auditOrders =
   async (events: OrderEvent[]): Promise<BatchOutcome> => {
     const results = await Promise.all(events.map((event) => store.append(event)));
     const applied = results.filter(Boolean).length;
-    return { applied, skipped: results.length - applied };
+    return {
+      applied,
+      skipped: results.length - applied,
+      events: events.map((event, i) => ({
+        orderId: event.entityId,
+        version: event.version,
+        result: results[i] ? 'applied' : 'skipped',
+      })),
+    };
   };

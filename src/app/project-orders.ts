@@ -2,9 +2,17 @@
 import { OrderEvent } from '../domain/order-event';
 import { OrderProjectionStore } from '../ports/order-projection-store';
 
+export interface EventResult {
+  orderId: string;
+  version: number;
+  result: 'applied' | 'skipped';
+}
+
 export interface BatchOutcome {
   applied: number;
   skipped: number;
+  /** One entry per event, in the order the batch arrived, so the logs show delivery order. */
+  events: EventResult[];
 }
 
 /**
@@ -14,11 +22,13 @@ export interface BatchOutcome {
 export const projectOrders =
   (store: OrderProjectionStore) =>
   async (events: OrderEvent[]): Promise<BatchOutcome> => {
-    const outcome: BatchOutcome = { applied: 0, skipped: 0 };
+    const outcome: BatchOutcome = { applied: 0, skipped: 0, events: [] };
     for (const event of events) {
       // Sequential on purpose: parallel writes would throw away the ordering we paid for.
       const saved = await store.saveIfNewer(event);
-      outcome[saved ? 'applied' : 'skipped'] += 1;
+      const result = saved ? 'applied' : 'skipped';
+      outcome[result] += 1;
+      outcome.events.push({ orderId: event.entityId, version: event.version, result });
     }
     return outcome;
   };

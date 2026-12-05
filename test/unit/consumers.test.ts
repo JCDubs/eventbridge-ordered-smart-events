@@ -11,7 +11,7 @@ describe('projectOrders', () => {
   it('applies in-order events', async () => {
     const store = new InMemoryProjectionStore();
 
-    await expect(projectOrders(store)([v1, v2, v3])).resolves.toEqual({ applied: 3, skipped: 0 });
+    await expect(projectOrders(store)([v1, v2, v3])).resolves.toMatchObject({ applied: 3, skipped: 0 });
     expect(store.items.get('order-123')?.data.status).toBe('SHIPPED');
   });
 
@@ -19,15 +19,21 @@ describe('projectOrders', () => {
     const store = new InMemoryProjectionStore();
     await projectOrders(store)([v1, v2, v3]);
 
-    await expect(projectOrders(store)([v2])).resolves.toEqual({ applied: 0, skipped: 1 });
+    await expect(projectOrders(store)([v2])).resolves.toEqual({
+      applied: 0,
+      skipped: 1,
+      events: [{ orderId: 'order-123', version: 2, result: 'skipped' }],
+    });
     expect(store.items.get('order-123')?.version).toBe(3);
   });
 
   it('still lands on the latest state when events arrive out of order', async () => {
     const store = new InMemoryProjectionStore();
 
-    await projectOrders(store)([v3, v1, v2]);
+    const outcome = await projectOrders(store)([v3, v1, v2]);
     expect(store.items.get('order-123')?.data.status).toBe('SHIPPED');
+    // Reports each event in arrival order, so the logs show what came when.
+    expect(outcome.events.map((e) => `v${e.version}:${e.result}`)).toEqual(['v3:applied', 'v1:skipped', 'v2:skipped']);
   });
 });
 
@@ -35,7 +41,7 @@ describe('auditOrders', () => {
   it('stores every version once, whatever the arrival order', async () => {
     const store = new InMemoryAuditStore();
 
-    await expect(auditOrders(store)([v2, v1, v3, v2])).resolves.toEqual({ applied: 3, skipped: 1 });
+    await expect(auditOrders(store)([v2, v1, v3, v2])).resolves.toMatchObject({ applied: 3, skipped: 1 });
     expect([...store.items.keys()].sort()).toEqual(['order-123#1', 'order-123#2', 'order-123#3']);
   });
 });
