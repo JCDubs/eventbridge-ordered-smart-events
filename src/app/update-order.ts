@@ -6,8 +6,8 @@ import { OrderChange, OrderRepository } from '../ports/order-repository';
 
 export interface UpdateOrderResult {
   event: OrderEvent;
-  /** DEDUPLICATED means the bus had already seen this DeduplicationId in the last 5 minutes. */
-  outcome: PublishOutcome;
+  /** PUBLISHED, or DEDUPLICATED when the bus had already seen this DeduplicationId. */
+  publishOutcome: PublishOutcome;
 }
 
 export const updateOrder =
@@ -31,6 +31,6 @@ export const updateOrder =
     };
 
     // Note: saving then publishing is a dual write. See the README for why that's out of scope here.
-    const outcome = await publisher.publish(event);
-    return { event, outcome };
+    const publishOutcome = await publisher.publish(event);
+    return { event, publishOutcome };
   };

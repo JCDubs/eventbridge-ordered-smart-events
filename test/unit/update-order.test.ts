@@ -16,19 +16,20 @@ describe('updateOrder', () => {
       },
     };
 
-    const { event, outcome } = await updateOrder(repository, publisher, () => 'evt-1')(change);
+    const { event, publishOutcome } = await updateOrder(repository, publisher, () => 'evt-1')(change);
 
     expect(event).toMatchObject({ entityId: 'order-1', version: 2, eventType: 'OrderUpdated', eventId: 'evt-1' });
     expect(published).toEqual([event]);
-    expect(outcome).toBe('PUBLISHED');
+    expect(publishOutcome).toBe('PUBLISHED');
   });
 
-  it('passes on a deduplicated publish so the handler can log it', async () => {
+  it('reports when the bus deduplicated the publish', async () => {
     const repository: OrderRepository = { save: async () => ({ version: 1, updatedAt: '2026-12-04T10:00:00.000Z' }) };
     const publisher: OrderEventPublisher = { publish: async () => 'DEDUPLICATED' };
 
-    const { outcome } = await updateOrder(repository, publisher)(change);
+    const { event, publishOutcome } = await updateOrder(repository, publisher)(change);
 
-    expect(outcome).toBe('DEDUPLICATED');
+    expect(event.eventType).toBe('OrderCreated');
+    expect(publishOutcome).toBe('DEDUPLICATED');
   });
 });

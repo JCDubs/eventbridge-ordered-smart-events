@@ -2,7 +2,7 @@
 import { EventBridgeV2Client } from '@aws-sdk/client-eventbridgev2';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { EventBridgeV2OrderEventPublisher } from '../adapters/eventbridge-v2-order-event-publisher';
+import { deduplicationId, EventBridgeV2OrderEventPublisher } from '../adapters/eventbridge-v2-order-event-publisher';
 import { DynamoDbOrderRepository } from '../adapters/dynamodb-order-repository';
 import { updateOrder } from '../app/update-order';
 import { OrderChange } from '../ports/order-repository';
@@ -14,17 +14,16 @@ const run = updateOrder(
 );
 
 export const handler = async (change: OrderChange) => {
-  const result = await run(change);
-  const { event, outcome } = result;
+  const { event, publishOutcome } = await run(change);
   console.log(
     JSON.stringify({
       message: 'Published order event',
       orderId: event.entityId,
       version: event.version,
       eventType: event.eventType,
-      deduplicationId: `${event.entityId}-v${event.version}`,
-      outcome,
+      deduplicationId: deduplicationId(event),
+      publishOutcome,
     }),
   );
-  return result;
+  return event;
 };

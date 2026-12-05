@@ -31,6 +31,11 @@ describe('projectOrders', () => {
     const store = new InMemoryProjectionStore();
 
     const outcome = await projectOrders(store)([v3, v1, v2]);
+    expect(outcome.events.map((e) => [e.version, e.result])).toEqual([
+      [3, 'applied'],
+      [1, 'skipped'],
+      [2, 'skipped'],
+    ]);
     expect(store.items.get('order-123')?.data.status).toBe('SHIPPED');
     // Reports each event in arrival order, so the logs show what came when.
     expect(outcome.events.map((e) => `v${e.version}:${e.result}`)).toEqual(['v3:applied', 'v1:skipped', 'v2:skipped']);
