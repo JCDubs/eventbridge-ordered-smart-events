@@ -26,13 +26,14 @@ There are no L2 constructs for `AWS::EventsV2` in `aws-cdk-lib` yet (checked aga
 
 ## Getting started
 
-Requires Node.js 24 and AWS credentials for a region where the enhanced bus is available (for example `eu-west-1` or `us-east-1`; see the [launch announcement](https://aws.amazon.com/about-aws/whats-new/2026/09/eventbridge-relaunches-custom-event-buses/) for the full list).
+Requires Node.js 24 and AWS credentials. The enhanced bus is only in some regions (London `eu-west-2` isn't one of them yet; see the [launch announcement](https://aws.amazon.com/about-aws/whats-new/2026/09/eventbridge-relaunches-custom-event-buses/) and `lib/regions.ts`). The app deploys to `-c region=<region>` if you pass it, otherwise your AWS profile's region, otherwise `eu-west-1`, and stops at synth if that region doesn't support the bus.
 
 ```bash
 npm ci
 npm test            # unit + infrastructure tests, including cdk-nag
 npm run synth       # synthesise the CloudFormation template
-npx cdk deploy -c stage=dev
+npx cdk bootstrap aws://<account-id>/eu-west-1   # once per account and region
+npx cdk deploy -c stage=dev -c region=eu-west-1
 ```
 
 Publish a few order changes:
@@ -50,8 +51,8 @@ Then check the `<stage>-order-projection` and `<stage>-order-audit` tables.
 
 - **Dual write:** the Order service writes to DynamoDB and then publishes. If the publish fails, the two disagree. That's a separate problem (outbox or CDC) and out of scope here.
 - **Subscriber payload:** with the default `RAW` transformer, a Lambda subscriber receives a batch of EventBridge envelopes. `src/adapters/subscriber-payload.ts` also accepts the `WITH_METADATA` shape.
-- **Dead-letter queues** are standard SQS queues: the subscriber failure destination doesn't support FIFO queues, so anything redriven from them comes back unordered.
-- **Cost:** you pay for the bus, Lambda and DynamoDB on demand. Run `npx cdk destroy -c stage=dev` when you're done.
+- **Dead-letter queues:** the FIFO subscriber uses a FIFO queue, as EventBridge requires, with each record's message group set from the event group. The UNORDERED subscriber uses a standard queue. Anything you redrive still arrives late, after newer versions, so the version check matters.
+- **Cost:** you pay for the bus, Lambda and DynamoDB on demand. Run `npx cdk destroy -c stage=dev -c region=eu-west-1` when you're done.
 
 ## Licence
 
